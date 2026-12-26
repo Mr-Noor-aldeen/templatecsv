@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build a blank CSV template from a list of headers</title>
+<meta name="description" content="Type the headers a system asks for, or paste its own file, and download a blank CSV template with exactly those columns, the separator and byte order mark Excel wants, and repeats renamed.">
+<style>
+:root{--ink:#14181c;--muted:#5d666f;--line:#e0e5e9;--accent:#1d4ed8;--bg:#f7f8fa;--card:#fff;--soft:#eef2fd}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:900px;margin:0 auto;padding:44px 20px 72px}
+h1{font-size:clamp(27px,4.2vw,38px);line-height:1.14;margin:0 0 12px;letter-spacing:-.02em}
+h2{font-size:17px;margin:0 0 12px}
+h3{font-size:13px;margin:18px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.lede{color:var(--muted);margin:0 0 30px;max-width:64ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin:0 0 18px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:30px 16px;text-align:center;cursor:pointer;background:var(--card);transition:border-color .15s,background .15s}
+.drop:hover,.drop.hot{border-color:var(--accent);background:var(--soft)}
+.drop strong{display:block;font-size:16px;margin-bottom:4px}
+.drop span{color:var(--muted);font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+button{font:inherit;border-radius:9px;padding:9px 15px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:#1a44bd;color:#fff}
+button.mode{border-radius:99px;padding:7px 16px;font-size:14px}
+button.mode.on{background:var(--accent);border-color:var(--accent);color:#fff}
+select,input[type=text],textarea{font:inherit;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;color:var(--ink);max-width:100%}
+input[type=text]{width:90px}
+textarea{width:100%;min-height:100px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+label.inline{display:inline-flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+th{font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;max-height:320px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.hidden{display:none}
+.count{font-variant-numeric:tabular-nums;font-weight:600}
+.cols{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.cols label{display:inline-flex;gap:6px;align-items:center;font-size:14px;border:1px solid var(--line);border-radius:99px;padding:4px 12px;cursor:pointer;background:#fff}
+.cols label:hover{border-color:var(--accent)}
+footer{margin-top:34px;color:var(--muted);font-size:13px;line-height:1.6}
+footer a{color:var(--accent)}
+.note{font-size:13px;color:var(--muted);margin:10px 0 0}
+
+.warn{color:#8a4b00}
+button:disabled{opacity:.5;cursor:not-allowed}
+select{max-width:340px}
+</style>
+<body>
+<main>
+  <h1>A blank CSV template with the headers a system asks for</h1>
+  <p class="lede">An import asks for sixteen named columns and the file has to match them exactly, in order, with nothing else. Type them or paste the client's own file, and download a blank template that already fits.</p>
+
+  <section class="card">
+    <h3 style="margin-top:0">The headers, one per line</h3>
+    <textarea id="headers" placeholder="first_name&#10;last_name&#10;email&#10;phone"></textarea>
+    <div class="row">
+      <button class="primary" id="build">Build the template</button>
+      <button id="sample">Use a sample list</button>
+      <button id="sample-file">Take the headers from a sample file</button>
+      <button id="file-toggle">Paste a file instead</button>
+    </div>
+    <div id="file-wrap" class="hidden" style="margin-top:14px">
+      <p class="note" style="margin-top:0">Paste the first rows of an existing export. Only its header row is kept; the data is thrown away.</p>
+      <textarea id="file-text" placeholder="first_name,last_name,email&#10;Ana,Silva,ana@example.com"></textarea>
+      <div class="row"><button class="primary" id="file-go">Use these headers</button></div>
+    </div>
+    <div class="drop" id="drop" style="margin-top:14px">
+      <strong>Or drop a file to copy its headers</strong>
+      <span>only the header row is used</span>
+    </div>
+    <input type="file" id="file" accept=".csv,.txt,text/csv,text/plain" class="hidden">
+    <p class="note hidden" id="encoding-note"></p>
+  </section>
+
+  <section class="card hidden" id="workspace">
+    <h3 style="margin-top:0">How the file should be written</h3>
+    <div class="row" style="margin-top:0">
+      <label class="inline">Separator <select id="delimiter">
+        <option value="comma" selected>comma ,</option>
+        <option value="semicolon">semicolon ;</option>
+        <option value="tab">tab</option>
+        <option value="pipe">pipe |</option>
+      </select></label>
+      <label class="inline"><input type="checkbox" id="bom" checked> Byte order mark so Excel reads accents correctly</label>
+      <label class="inline"><input type="checkbox" id="quote-all"> Quote every field</label>
+    </div>
+    <h3>One example value per header, if the system asks for them</h3>
+    <textarea id="examples" placeholder="Ana&#10;Silva&#10;ana@example.com" style="min-height:80px"></textarea>
+    <p class="note">Leave this empty for a truly blank template. Values line up by position with the headers above.</p>
+  </section>
+
+  <section class="card hidden" id="result">
+    <h2>Result</h2>
+    <p class="small" id="summary"></p>
+    <div class="scroll"><table id="preview"></table></div>
+    <h3>The file itself</h3>
+    <textarea id="raw" readonly style="min-height:70px"></textarea>
+    <div class="row">
+      <button class="primary" id="download" disabled>Download template.csv</button>
+      <button id="reset">Start over</button>
+    </div>
+  </section>
+
+  <footer>
+    Runs entirely in this page. Your file is never uploaded and there is no server behind it.
+    Source: <a href="https://github.com/Mr-Noor-aldeen/templatecsv">templatecsv</a>.
+    Part of a set of small tools for spreadsheet files: <a href="https://mr-noor-aldeen.github.io/csv-tools/">csv-tools</a>.
+  </footer>
+</main>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
